@@ -1,0 +1,12 @@
+
+Lab_3_UI/node_modules/
+
+
+Lab_3_backend/venv/
+Lab_3_backend/.env
+
+Lab_3_backend.code-workspace
+
+# Python cache
+__pycache__/
+*.pyc
