@@ -3,7 +3,7 @@ import {
   Typography, Input, Button, Tabs,
   Form, message, Table, Breadcrumb, Divider,
   Radio, Row, Col, Descriptions,
-  Card, Tag,
+  Card, Tag, Alert,
 } from "antd";
 import {
   SearchOutlined, FolderOutlined, FileOutlined,
@@ -11,12 +11,14 @@ import {
   PlusOutlined, ArrowRightOutlined, DeleteOutlined,
   SwapOutlined, ColumnWidthOutlined
 } from "@ant-design/icons";
+import { useSuccessToast } from '../../shared/success-notice.js';
 import "./ClassesPage.css";
 
 
 const { Title, Text } = Typography;
 
 const ClassesPage = ({ auth }) => {
+  const [prepareSuccess, clearSuccess] = useSuccessToast();
   const isAdmin = auth?.role === "admin";
 
   const [workspaceId, setWorkspaceId] = useState(
@@ -27,6 +29,7 @@ const ClassesPage = ({ auth }) => {
   const [terminals, setTerminals] = useState([]);
   const [childrenClasses, setChildrenClasses] = useState([]);
   const [products, setProducts] = useState([]);
+  const [productsInfo, setProductsInfo] = useState(null);
   const [enums, setEnums] = useState([]);
   const [parameters, setParameters] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -49,6 +52,7 @@ const ClassesPage = ({ auth }) => {
 
   // функция отправки запросов
   const executeOperation = async (url, method, data) => {
+    const showSuccess = prepareSuccess();
     try {
       //заменяем пустые строки на null
       const cleanedData = data
@@ -57,15 +61,15 @@ const ClassesPage = ({ auth }) => {
           )
         : null;
 
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(url, {
         method: method,
         headers: { "Content-Type": "application/json" },
-        body: data ? JSON.stringify(data) : null,
+        body: cleanedData ? JSON.stringify(cleanedData) : null,
       });
       const result = await response.json();
 
       if (result.success) {
-        message.success(result.message || "Операция успешно выполнена");
+        showSuccess(result.message || "Операция успешно выполнена");
         return true;
       } else {
         message.error(result.error);
@@ -86,7 +90,7 @@ const ClassesPage = ({ auth }) => {
     try {
       //получаем информацию о классе
       const infoRes = await fetch(
-        `http://localhost:5000/api/classes/info/${targetId}`,
+        `/api/classes/info/${targetId}`,
       );
       const infoData = await infoRes.json();
       if (infoData.success) setClassInfo(infoData.data);
@@ -95,7 +99,7 @@ const ClassesPage = ({ auth }) => {
       //получаем путь от корня (GET_CLASS_PARENTS)
       if (targetId !== 0) {
         const pRes = await fetch(
-          `http://localhost:5000/api/classes/parents/${targetId}`,
+          `/api/classes/parents/${targetId}`,
         );
         const pData = await pRes.json();
         if (pData.success) setParents(pData.data);
@@ -105,28 +109,29 @@ const ClassesPage = ({ auth }) => {
 
       //получаем подклассы
       const cRes = await fetch(
-        `http://localhost:5000/api/classes/children/${targetId}`,
+        `/api/classes/children/${targetId}`,
       );
       const cData = await cRes.json();
       if (cData.success) setChildrenClasses(cData.data);
 
       //получаем изделия (GET_CLASS_PRODUCTS_WITH_PARAMS)
       const prodRes = await fetch(
-        `http://localhost:5000/api/classes/products/${targetId}`,
+        `/api/classes/products/${targetId}`,
       );
       const prodData = await prodRes.json();
-      if (prodData.success) setProducts(prodData.data);
+      setProducts(prodData.success ? prodData.data : []);
+      setProductsInfo(prodData.success ? prodData.info ?? null : null);
 
       //получаем перечисления (GET_ENUM_LIST)
       const enumRes = await fetch(
-        `http://localhost:5000/api/classes/enums/${targetId}`,
+        `/api/classes/enums/${targetId}`,
       );
       const enumData = await enumRes.json();
       if (enumData.success) setEnums(enumData.data);
 
       //получаем параметры шаблона (GET_CLASS_PARAMS)
       const paramRes = await fetch(
-        `http://localhost:5000/api/classes/parameters/${targetId}`,
+        `/api/classes/parameters/${targetId}`,
       );
       const paramData = await paramRes.json();
       if (paramData.success) setParameters(paramData.data);
@@ -134,7 +139,7 @@ const ClassesPage = ({ auth }) => {
       //получаем терминальные классы (GET_TERMINAL_CLASSES)
       if (targetId !== 0) {
         const tRes = await fetch(
-          `http://localhost:5000/api/classes/terminal/${targetId}`,
+          `/api/classes/terminal/${targetId}`,
         );
         const tData = await tRes.json();
         if (tData.success) setTerminals(tData.data);
@@ -311,13 +316,16 @@ const ClassesPage = ({ auth }) => {
         </span>
       ),
       children: (
-        <Table
-          dataSource={products}
-          columns={productColumns}
-          rowKey="ID_Товара"
-          size="small"
-          pagination={{ pageSize: 5 }}
-        />
+        <>
+          {productsInfo && <Alert title={productsInfo} type="info" showIcon />}
+          <Table
+            dataSource={products}
+            columns={productColumns}
+            rowKey="ID_Товара"
+            size="small"
+            pagination={{ pageSize: 5 }}
+          />
+        </>
       ),
     },
     {
@@ -642,6 +650,7 @@ const ClassesPage = ({ auth }) => {
         <div className="workspace-results">
           <Tabs
             defaultActiveKey="subclasses"
+            onChange={clearSuccess}
             items={workspaceTabs}
             type="card"
           />
@@ -652,7 +661,7 @@ const ClassesPage = ({ auth }) => {
       {isAdmin && 
         <div className="functions-area">
           <Title level={4}>Операции с классами</Title>
-          <Tabs defaultActiveKey="add" items={functionTabs} />
+          <Tabs defaultActiveKey="add" onChange={clearSuccess} items={functionTabs} />
         </div>
       }
       

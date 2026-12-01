@@ -77,7 +77,7 @@ const ClassTree = () => {
 
   useEffect(() => {
     // делаем запрос к бэкенду
-    fetch('http://localhost:5000/api/tree')
+    fetch('/api/tree')
       .then(response => {
         if (!response.ok) throw new Error('Ошибка при загрузке данных с сервера');
         return response.json();

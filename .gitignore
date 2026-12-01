@@ -1,12 +1,14 @@
+# Local environment and sample configuration
+.env
+.env.*
+!.env.example
 
-Lab_3_UI/node_modules/
+# Node.js dependencies and build output
+node_modules/
+dist/
 
-
-Lab_3_backend/venv/
-Lab_3_backend/.env
-
-Lab_3_backend.code-workspace
-
-# Python cache
+# Flask local files
+/Lab_3_backend/venv/
+/Lab_3_backend.code-workspace
 __pycache__/
 *.pyc
