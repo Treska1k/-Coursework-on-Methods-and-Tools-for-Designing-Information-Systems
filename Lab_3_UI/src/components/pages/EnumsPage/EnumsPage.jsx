@@ -25,11 +25,13 @@ import {
   DeleteOutlined,
   DatabaseOutlined,
 } from "@ant-design/icons";
+import { useSuccessToast } from '../../shared/success-notice.js';
 import "./EnumsPage.css";
 
 const { Title, Text } = Typography;
 
 const EnumsPage = ({ auth }) => {
+  const [prepareSuccess, clearSuccess] = useSuccessToast();
   const isAdmin = auth?.role === "admin";
 
   const [workspaceId, setWorkspaceId] = useState(
@@ -55,6 +57,7 @@ const EnumsPage = ({ auth }) => {
   }, []);
 
   const executeOperation = async (url, method, data) => {
+    const showSuccess = prepareSuccess();
     try {
       const cleanedData = data
         ? Object.fromEntries(
@@ -62,7 +65,7 @@ const EnumsPage = ({ auth }) => {
           )
         : null;
 
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(url, {
         method: method,
         headers: { "Content-Type": "application/json" },
         body: cleanedData ? JSON.stringify(cleanedData) : null,
@@ -70,7 +73,7 @@ const EnumsPage = ({ auth }) => {
       const result = await response.json();
 
       if (result.success) {
-        message.success(result.message || "Операция успешно выполнена");
+        showSuccess(result.message || "Операция успешно выполнена");
         return true;
       } else {
         message.error(result.error);
@@ -90,7 +93,7 @@ const EnumsPage = ({ auth }) => {
     try {
       //получаем общую информацию о классе классификатора
       const infoRes = await fetch(
-        `http://localhost:5000/api/classes/info/${targetId}`,
+        `/api/classes/info/${targetId}`,
       );
       const infoData = await infoRes.json();
       if (infoData.success) setClassInfo(infoData.data);
@@ -98,14 +101,14 @@ const EnumsPage = ({ auth }) => {
 
       //получаем массив значений перечисления (GET_ENUM_LIST)
       const listRes = await fetch(
-        `http://localhost:5000/api/enums/list/${targetId}`,
+        `/api/enums/list/${targetId}`,
       );
       const listData = await listRes.json();
       if (listData.success) setEnumItems(listData.data);
       else setEnumItems([]);
 
       const dictsRes = await fetch(
-        "http://localhost:5000/api/enums/dictionaries",
+        "/api/enums/dictionaries",
       );
       const dictsData = await dictsRes.json();
       if (dictsData.success) setEnumDicts(dictsData.data);
@@ -507,7 +510,7 @@ const EnumsPage = ({ auth }) => {
       {/* функции */}
       <div className="functions-area">
         <Title level={4}>Операции с перечислениями</Title>
-        <Tabs defaultActiveKey={isAdmin ? "add" : "all_dictionaries"} items={functionTabs} />
+        <Tabs defaultActiveKey={isAdmin ? "add" : "all_dictionaries"} onChange={clearSuccess} items={functionTabs} />
       </div>
     </div>
   );

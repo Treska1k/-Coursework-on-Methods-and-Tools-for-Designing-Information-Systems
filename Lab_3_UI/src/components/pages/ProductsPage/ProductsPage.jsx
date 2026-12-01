@@ -2,18 +2,20 @@ import React, { useState, useEffect } from 'react';
 import { 
   Typography, Input, Button, Tabs, 
   Form, message, Table, Breadcrumb, 
-  Row, Col, Descriptions, Card, Tag, Alert 
+  Row, Col, Descriptions, Card, Tag, Alert
 } from 'antd';
 import { 
   SearchOutlined, FolderOutlined, 
   PlusOutlined, EditOutlined, ArrowRightOutlined, 
   DeleteOutlined, FormOutlined, ImportOutlined
 } from '@ant-design/icons';
+import { useSuccessToast } from '../../shared/success-notice.js';
 import './ProductsPage.css';
 
 const { Title, Text } = Typography;
 
 const ProductsPage = () => {
+  const [prepareSuccess, clearSuccess] = useSuccessToast();
   const [workspaceId, setWorkspaceId] = useState(() => sessionStorage.getItem('savedProductId') || '');
   const [productInfo, setProductInfo] = useState(null);
   const [parents, setParents] = useState([]);
@@ -39,12 +41,13 @@ const ProductsPage = () => {
   }, []);
 
   const executeOperation = async (url, method, data) => {
+    const showSuccess = prepareSuccess();
     try {
       const cleanedData = data 
         ? Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '' ? null : v]))
         : null;
 
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(url, {
         method: method,
         headers: { 'Content-Type': 'application/json' },
         body: cleanedData ? JSON.stringify(cleanedData) : null,
@@ -52,7 +55,7 @@ const ProductsPage = () => {
       const result = await response.json();
       
       if (result.success) {
-        message.success(result.message || 'Операция успешно выполнена');
+        showSuccess(result.message || 'Операция успешно выполнена');
         return true;
       } else {
         message.error(result.error);
@@ -75,7 +78,7 @@ const ProductsPage = () => {
     setLoading(true);
     try {
       //базовая информация об изделии
-      const infoRes = await fetch(`http://localhost:5000/api/products/info/${targetId}`);
+      const infoRes = await fetch(`/api/products/info/${targetId}`);
       const infoData = await infoRes.json();
       if (infoData.success) {
           setProductInfo(infoData.data);
@@ -88,12 +91,12 @@ const ProductsPage = () => {
       }
 
       //путь к изделию (GET_PRODUCT_PARENTS)
-      const pRes = await fetch(`http://localhost:5000/api/products/parents/${targetId}`);
+      const pRes = await fetch(`/api/products/parents/${targetId}`);
       const pData = await pRes.json();
       if (pData.success) setParents(pData.data);
 
       //заполненные характеристики (GET_PRODUCT_PARAMS)
-      const paramRes = await fetch(`http://localhost:5000/api/products/parameters/${targetId}`);
+      const paramRes = await fetch(`/api/products/parameters/${targetId}`);
       const paramData = await paramRes.json();
       if (paramData.success) setParameters(paramData.data);
 
@@ -147,7 +150,7 @@ const ProductsPage = () => {
   const handleSearchByClass = async (values) => {
     setLoadingSearch(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/products/by_class/${values.id_class}`);
+      const res = await fetch(`/api/products/by_class/${values.id_class}`);
       const data = await res.json();
       if (data.success) {
         setClassProducts(data.data);
@@ -239,7 +242,13 @@ const ProductsPage = () => {
       key: 'delete', label: <span><DeleteOutlined /> Удалить</span>,
       children: (
         <Form form={formDelete} layout="vertical" onFinish={handleDelete} className="action-form" initialValues={{ id_product: workspaceId }}>
-          <Alert title="Удаление изделия автоматически удалит все его заполненные характеристики." type="error" showIcon style={{ marginBottom: 16 }} />
+          <Alert
+            title="При удалении изделия удаляются значения его характеристик."
+            description="Сервер блокирует удаление исторической версии, базы существующей модификации или изделия, используемого как компонент в спецификации."
+            type="warning"
+            showIcon
+            style={{ marginBottom: 16 }}
+          />
           <Form.Item name="id_product" label="ID удаляемого изделия" rules={[{ required: true }]}><Input type="number" /></Form.Item>
           <Button type="primary" danger htmlType="submit">Удалить изделие навсегда</Button>
         </Form>
@@ -295,7 +304,10 @@ const ProductsPage = () => {
         </div>
 
         {productInfo && (
-          <Card size="small" style={{ marginBottom: 20, background: '#fafafa' }}>
+          <Card
+            size="small"
+            style={{ marginBottom: 20, background: '#fafafa' }}
+          >
             <Descriptions title="Информация об изделии" column={3} size="small">
               <Descriptions.Item label="Наименование"><b>{productInfo.NAME}</b></Descriptions.Item>
               <Descriptions.Item label="Артикул"><Tag color="blue">{productInfo.ARTICLE}</Tag></Descriptions.Item>
@@ -332,7 +344,7 @@ const ProductsPage = () => {
             <Table 
               dataSource={parameters} 
               columns={paramColumns} 
-              rowKey="Характеристика" 
+              rowKey="ID_Параметра"
               size="small" 
               pagination={{ pageSize: 10 }} 
               style={{ marginTop: 12 }}
@@ -345,7 +357,7 @@ const ProductsPage = () => {
       {/* ПАНЕЛЬ ФУНКЦИЙ */}
       <div className="functions-area">
         <Title level={4}>Операции с изделиями</Title>
-        <Tabs defaultActiveKey="add" items={functionTabs} />
+        <Tabs defaultActiveKey="add" onChange={clearSuccess} items={functionTabs} />
       </div>
     </div>
   );

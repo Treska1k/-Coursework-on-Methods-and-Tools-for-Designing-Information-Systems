@@ -10,11 +10,13 @@ import {
   SwapOutlined, DeleteOutlined, DatabaseOutlined,
   AppstoreAddOutlined, ClusterOutlined, FolderOutlined
 } from '@ant-design/icons';
+import { useSuccessToast } from '../../shared/success-notice.js';
 import './ParamsPage.css';
 
 const { Title, Text } = Typography;
 
 const ParamsPage = ({ auth }) => {
+  const [prepareSuccess, clearSuccess] = useSuccessToast();
   const isAdmin = auth.role === "admin";
 
   const [workspaceId, setWorkspaceId] = useState(() => sessionStorage.getItem('savedParamClassId') || '0');
@@ -45,12 +47,13 @@ const ParamsPage = ({ auth }) => {
   }, []);
 
   const executeOperation = async (url, method, data) => {
+    const showSuccess = prepareSuccess();
     try {
       const cleanedData = data 
         ? Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '' ? null : v]))
         : null;
 
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(url, {
         method: method,
         headers: { 'Content-Type': 'application/json' },
         body: cleanedData ? JSON.stringify(cleanedData) : null,
@@ -58,7 +61,7 @@ const ParamsPage = ({ auth }) => {
       const result = await response.json();
       
       if (result.success) {
-        message.success(result.message || 'Операция успешно выполнена');
+        showSuccess(result.message || 'Операция успешно выполнена');
         return true;
       } else {
         message.error(result.error);
@@ -74,28 +77,27 @@ const ParamsPage = ({ auth }) => {
   const loadWorkspace = async () => {
     const targetId = !workspaceId || isNaN(workspaceId) ? 0 : parseInt(workspaceId, 10);
 
-    // if (!targetId || isNaN(targetId)) {
-    //   message.warning('Введите корректный ID класса');
-    //   return;
-    // }
-    
     setLoading(true);
     try {
       //получаем информацию о классе
-      const infoRes = await fetch(`http://localhost:5000/api/classes/info/${targetId}`);
+      const infoRes = await fetch(`/api/classes/info/${targetId}`);
       const infoData = await infoRes.json();
       if (infoData.success) setClassInfo(infoData.data); else setClassInfo(null);
 
       //получаем шаблон характеристик класса
-      const paramRes = await fetch(`http://localhost:5000/api/parameters/class/${targetId}`);
-      const paramData = await paramRes.json();
-      if (paramData.success) setParameters(paramData.data); else setParameters([]);
+      if (targetId === 0) {
+        setParameters([]);
+      } else {
+        const paramRes = await fetch(`/api/parameters/class/${targetId}`);
+        const paramData = await paramRes.json();
+        setParameters(paramData.success ? paramData.data : []);
+      }
 
-      const classesRes = await fetch('http://localhost:5000/api/parameters/classes');
+      const classesRes = await fetch('/api/parameters/classes');
       const classesData = await classesRes.json();
       if (classesData.success) setParamClasses(classesData.data); else setParamClasses([]);
 
-      const globalRes = await fetch('http://localhost:5000/api/parameters/global');
+      const globalRes = await fetch('/api/parameters/global');
       const globalData = await globalRes.json();
       if (globalData.success) setGlobalParams(globalData.data); else setGlobalParams([]);
 
@@ -155,7 +157,7 @@ const ParamsPage = ({ auth }) => {
     }
     setLoadingAgg(true);
     try {
-      const res = await fetch(`http://localhost:5000/api/parameters/aggregate/${targetAggId}`);
+      const res = await fetch(`/api/parameters/aggregate/${targetAggId}`);
       const data = await res.json();
       if (data.success) {
           setAggregateComponents(data.data);
@@ -419,7 +421,7 @@ const ParamsPage = ({ auth }) => {
         )}
 
         <div style={{ marginTop: 20 }}>
-          <Tabs defaultActiveKey="current_class_params" items={workspaceTabs} type="card" />
+          <Tabs defaultActiveKey="current_class_params" onChange={clearSuccess} items={workspaceTabs} type="card" />
         </div>
       </div>
 
@@ -427,7 +429,7 @@ const ParamsPage = ({ auth }) => {
       {isAdmin && 
         <div className="functions-area">
           <Title level={4}>Операции с параметрами</Title>
-          <Tabs defaultActiveKey="bind" items={functionTabs} />
+          <Tabs defaultActiveKey="bind" onChange={clearSuccess} items={functionTabs} />
         </div>
       }
     </div>

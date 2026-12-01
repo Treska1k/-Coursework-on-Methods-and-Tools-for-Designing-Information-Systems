@@ -8,11 +8,13 @@ import {
   SearchOutlined, DatabaseOutlined, 
   PlusOutlined, DeleteOutlined 
 } from '@ant-design/icons';
+import { useSuccessToast } from '../../shared/success-notice.js';
 import './UMPage.css';
 
 const { Title, Text } = Typography;
 
 const UMPage = ({ auth }) => {
+  const [prepareSuccess, clearSuccess] = useSuccessToast();
   const isAdmin = auth.role === "admin";
 
   const [workspaceId, setWorkspaceId] = useState(() => sessionStorage.getItem('savedUnitId') || '');
@@ -34,13 +36,14 @@ const UMPage = ({ auth }) => {
   }, []);
 
   const executeOperation = async (url, method, data) => {
+    const showSuccess = prepareSuccess();
     try {
       //пустые строки превращаем в null для БД
       const cleanedData = data 
         ? Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v === '' ? null : v]))
         : null;
 
-      const response = await fetch(`http://localhost:5000${url}`, {
+      const response = await fetch(url, {
         method: method,
         headers: { 'Content-Type': 'application/json' },
         body: cleanedData ? JSON.stringify(cleanedData) : null,
@@ -48,7 +51,7 @@ const UMPage = ({ auth }) => {
       const result = await response.json();
       
       if (result.success) {
-        message.success(result.message || 'Операция успешно выполнена');
+        showSuccess(result.message || 'Операция успешно выполнена');
         return true;
       } else {
         message.error(result.error);
@@ -65,13 +68,13 @@ const UMPage = ({ auth }) => {
     setLoading(true);
     try {
       //получаем список всех единиц измерения
-      const resUnits = await fetch('http://localhost:5000/api/units');
+      const resUnits = await fetch('/api/units');
       const dataUnits = await resUnits.json();
       if (dataUnits.success) setUnits(dataUnits.data);
 
       //усли указан ID, получаем правило конвертации (GET_UM_CONVERSION)
       if (workspaceId && !isNaN(workspaceId)) {
-        const resConv = await fetch(`http://localhost:5000/api/units/conversion/${workspaceId}`);
+        const resConv = await fetch(`/api/units/conversion/${workspaceId}`);
         const dataConv = await resConv.json();
         if (dataConv.success) {
           setConversionRule(dataConv.data);
@@ -226,7 +229,7 @@ const UMPage = ({ auth }) => {
       {isAdmin &&
         <div className="functions-area">
           <Title level={4}>Операции с единицами измерения</Title>
-          <Tabs defaultActiveKey="add" items={functionTabs} />
+          <Tabs defaultActiveKey="add" onChange={clearSuccess} items={functionTabs} />
         </div>
       }
       
